@@ -109,7 +109,9 @@ export async function enqueueDueAudits(
 
       const [audit] = await tx
         .insert(audits)
-        .values({ tenantId: site.tenantId, siteId: site.id, status: 'queued' })
+        // Stamped with the sweep's own clock, not the database's, so the calendar reading the
+        // same `now` sees this audit on the day it was started.
+        .values({ tenantId: site.tenantId, siteId: site.id, status: 'queued', startedAt: now })
         .returning({ id: audits.id })
       await appendJob(tx, site.tenantId, `audit:${audit!.id}`, 'audit', {
         auditId: audit!.id,
