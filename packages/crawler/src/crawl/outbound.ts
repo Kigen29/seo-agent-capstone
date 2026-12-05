@@ -115,6 +115,7 @@ export async function guardedRequest(
   input: string,
   timeout: number,
   onBlocked?: (blocked: BlockedRequest) => void,
+  requestHeaders?: Record<string, string>,
 ): Promise<{
   status: number | null
   reason?: string
@@ -131,7 +132,12 @@ export async function guardedRequest(
       onBlocked?.({ url, reason: refusal })
       return { status: null, reason: refusal }
     }
-    const response = await context.request.fetch(url, { method, timeout, maxRedirects: 0 })
+    const response = await context.request.fetch(url, {
+      method,
+      timeout,
+      maxRedirects: 0,
+      ...(requestHeaders ? { headers: requestHeaders } : {}),
+    })
     const status = response.status()
     const headers = response.headers()
     const location = headers['location']

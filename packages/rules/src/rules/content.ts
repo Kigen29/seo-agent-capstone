@@ -1,4 +1,4 @@
-import { normaliseUrl } from '@seo/crawler'
+import { isHtmlPage, normaliseUrl } from '@seo/crawler'
 import { indexableHtmlPages, landingPages, markupEvidence, metricEvidence } from '../evidence.js'
 import type { Rule } from '../types.js'
 
@@ -18,7 +18,7 @@ export const TECH_015: Rule = {
 
   evaluate: (context) =>
     landingPages(context.pages)
-      .filter((page) => page.finalUrl.startsWith('https://'))
+      .filter((page) => page.finalUrl.startsWith('https://') && isHtmlPage(page))
       .flatMap((page) => {
         const insecure = page.extract.resources.filter((resource) =>
           (resource.resolved ?? resource.url).startsWith('http://'),
@@ -139,7 +139,7 @@ export const TECH_017: Rule = {
   evaluate: (context) =>
     landingPages(context.pages)
       .filter((page) => {
-        if (page.status !== 200) return false
+        if (page.status !== 200 || !isHtmlPage(page)) return false
 
         const title = page.extract.title ?? ''
         const h1 = page.extract.h1s[0] ?? ''
@@ -178,7 +178,7 @@ export const TECH_018: Rule = {
 
   evaluate: (context) =>
     landingPages(context.pages)
-      .filter((page) => page.status === 200 && page.render.likelyCsrOnly)
+      .filter((page) => page.status === 200 && isHtmlPage(page) && page.render.likelyCsrOnly)
       .map((page) => ({
         title: `${page.finalUrl} renders nothing until JavaScript runs`,
         evidence: metricEvidence(

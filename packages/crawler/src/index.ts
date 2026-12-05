@@ -19,6 +19,7 @@ export { MAX_SITEMAP_BYTES, MAX_URLS_PER_SITEMAP, parseSitemap } from './sitemap
 export type { Sitemap, SitemapUrl } from './sitemap/parse.js'
 
 export { extractPage } from './page/extract.js'
+export { isHtmlPage } from './page/content-type.js'
 export { compareRenders } from './page/render.js'
 export type { RenderComparison } from './page/render.js'
 export type {

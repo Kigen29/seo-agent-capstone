@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { crawl, CrawlAbortedError, DEFAULT_USER_AGENT } from '../src/crawl/crawler.js'
 import type { CrawlResult } from '../src/crawl/types.js'
+import { isHtmlPage } from '../src/page/content-type.js'
 import { startTestSite, type TestSite } from './server.js'
 
 /** The fixture server listens on 127.0.0.1, which production egress rightly refuses. */
@@ -140,8 +141,17 @@ describe('crawl: against a live server', () => {
       expect(weightOf('no-length.jpg')).toMatchObject({ bytes: null })
     })
 
+    it('weighs an image as browsers receive it, not as the original file', () => {
+      // A CDN sends AVIF or WebP to a browser and the JPEG to anything else. Asked without a
+      // browser's Accept header, this measured 900 KB for an image visitors get at 150 KB.
+      expect(weightOf('negotiated.jpg')).toMatchObject({
+        bytes: 150_000,
+        contentType: 'image/avif',
+      })
+    })
+
     it('measures each image once, and never an inline data: image', () => {
-      expect(result.images).toHaveLength(3)
+      expect(result.images).toHaveLength(4)
       expect(weightOf('hero.jpg')?.usedOn).toEqual([`${site.origin}/`])
     })
   })
@@ -162,6 +172,15 @@ describe('crawl: against a live server', () => {
       )
       expect(wide?.contentWidth).toBeGreaterThanOrEqual(1200)
       expect(wide?.overflowPx).toBeGreaterThan(800)
+    })
+
+    it('records a linked file that is not HTML with its content type, and never renders it as a page', () => {
+      const notes = result.pages.find((p) => p.url.endsWith('/notes.txt'))
+      expect(notes?.headers['content-type']).toMatch(/^text\/plain/)
+      expect(isHtmlPage(notes!)).toBe(false)
+      expect((result.mobile ?? []).map((render) => new URL(render.url).pathname)).not.toContain(
+        '/notes.txt',
+      )
     })
 
     it('renders only pages that loaded, each once', () => {

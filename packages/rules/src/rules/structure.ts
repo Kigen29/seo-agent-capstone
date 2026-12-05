@@ -1,4 +1,4 @@
-import { normaliseUrl, type CrawledPage } from '@seo/crawler'
+import { isHtmlPage, normaliseUrl, type CrawledPage } from '@seo/crawler'
 import { graphEvidence } from '../evidence.js'
 import type { Rule, RuleContext } from '../types.js'
 
@@ -29,6 +29,8 @@ export const TECH_013: Rule = {
       // An orphan is a page that exists and cannot be reached. A sitemap URL that answers 404 is
       // not that: it is TECH-004's finding, and "link to it" would be the wrong advice.
       if (page.status !== 200) return []
+      // Nor is a file that is not a page: an llms.txt is found at its fixed address, not by links.
+      if (!isHtmlPage(page)) return []
 
       return [
         {

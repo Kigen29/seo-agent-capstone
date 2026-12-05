@@ -123,6 +123,8 @@ export async function startTestSite(): Promise<TestSite> {
              <img src="/img/hero.jpg" alt="A very large photograph">
              <img src="/img/icon.png" alt="A small icon">
              <img src="/img/no-length.jpg" alt="An image whose server will not say how big it is">
+             <img src="/img/negotiated.jpg" alt="An image a CDN serves as AVIF to browsers">
+             <a href="/notes.txt">Plain-text notes, like an llms.txt</a>
              <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="">
              <a href="/nofollowed" rel="nofollow">Nofollowed</a>
              <a href="${external}/alive">External</a>
@@ -218,6 +220,23 @@ export async function startTestSite(): Promise<TestSite> {
       case '/img/no-length.jpg':
         res.writeHead(200, { 'content-type': 'image/jpeg', 'transfer-encoding': 'chunked' })
         res.end()
+        return
+      // As image CDNs do: AVIF to a client that says it accepts it, the original JPEG otherwise.
+      case '/img/negotiated.jpg': {
+        const avif = (req.headers.accept ?? '').includes('image/avif')
+        res.writeHead(200, {
+          'content-type': avif ? 'image/avif' : 'image/jpeg',
+          'content-length': avif ? '150000' : '900000',
+          vary: 'Accept',
+        })
+        res.end()
+        return
+      }
+
+      // A file that is not a page, linked from one: the crawl fetches it, rules must not read it.
+      case '/notes.txt':
+        res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' })
+        res.end('# Notes\n\nPlain text with no title, no h1 and no viewport: it is not a page.\n')
         return
 
       // Correct viewport tag, and still too wide for a phone: one fixed-width element is enough.

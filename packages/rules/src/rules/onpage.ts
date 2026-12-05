@@ -516,7 +516,8 @@ export const TECH_034: Rule = {
         confidence: 0.9,
         estimatedImpact: 30,
         falsification:
-          `Request ${heaviest.url} and read its Content-Length. If it is under ` +
+          `Request ${heaviest.url} as a browser does (Accept: image/avif,image/webp,*/*) and read ` +
+          `its Content-Length. If it is under ` +
           `${megabytes(HEAVY_IMAGE_BYTES)}, this was wrong for that image. ` +
           (legacy > 0
             ? `${legacy} of these ${legacy === 1 ? 'is a' : 'are'} JPEG, PNG or GIF, where ` +

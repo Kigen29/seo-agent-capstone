@@ -2093,3 +2093,36 @@ describe('findings the golden dataset corrected', () => {
     expect(findings[0]?.affectedUrls).toEqual([u('/'), u('/alive')])
   })
 })
+
+describe('files that are not HTML pages', () => {
+  // How Chrome shows a text/plain response: the crawl reads this, not the file itself.
+  const asChromeShowsText = (text: string) =>
+    `<html><head><meta name="color-scheme" content="light dark"></head><body><pre style="word-wrap: break-word; white-space: pre-wrap;">${text}</pre></body></html>`
+  const llmsTxt = page({
+    path: '/llms.txt',
+    headers: { 'content-type': 'text/plain; charset=utf-8' },
+    html: asChromeShowsText('# Example\n\n> A site.\n\n- [About](https://example.com/about)'),
+  })
+
+  it('raises no page finding about an llms.txt the crawl followed a link to', () => {
+    // It has no title, h1, language, viewport, canonical, main landmark or description, and
+    // should not: it is a text file. Each of those used to be a finding against it.
+    const findings = runRules(context({ pages: [page({ path: '/' }), llmsTxt] }))
+    expect(findings.filter((finding) => finding.affectedUrls.includes(u('/llms.txt')))).toEqual([])
+  })
+
+  it('still reads a page whose server sent no content type as HTML', () => {
+    const untyped = page({ path: '/', html: html.doc('<h2>Only an h2</h2>') })
+    expect(untyped.headers['content-type']).toBeUndefined()
+    expect(fire('TECH-019', context({ pages: [untyped] }))).toHaveLength(1)
+  })
+
+  it('reads application/xhtml+xml as HTML', () => {
+    const xhtml = page({
+      path: '/',
+      headers: { 'content-type': 'application/xhtml+xml' },
+      html: html.doc('<h2>Only an h2</h2>'),
+    })
+    expect(fire('TECH-019', context({ pages: [xhtml] }))).toHaveLength(1)
+  })
+})
