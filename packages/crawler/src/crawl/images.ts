@@ -11,7 +11,10 @@ import type { CrawledPage } from './types.js'
  * So the one thing a page-weight audit most wants to know was never measured.
  *
  * This asks for each image's headers afterwards, with a HEAD request, and reads the size and type
- * the server declares. Nothing is downloaded. An image whose server does not answer HEAD, or does
+ * the server declares. Nothing is downloaded. The request says what a browser says it accepts:
+ * image CDNs and resizers (Vercel's /_vercel/image, Supabase's render endpoint, Cloudflare,
+ * Next.js) send WebP or AVIF to browsers and the original JPEG to anything else, so without it
+ * the weight measured was not the weight visitors download (434 KB measured, 255 KB served). An image whose server does not answer HEAD, or does
  * not declare a length, is recorded as unknown and never guessed at.
  *
  * Capped, and most-used first, so the logo and hero images that every page carries are always
@@ -28,6 +31,10 @@ export interface ImageWeight {
 }
 
 export const DEFAULT_IMAGE_SAMPLE = 60
+
+/** What Chrome sends when it requests an image. */
+export const BROWSER_IMAGE_ACCEPT =
+  'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8'
 
 /** The distinct images on the crawled pages, most-used first, then by URL. */
 export function imageCandidates(
@@ -91,6 +98,7 @@ export async function measureImages(
           candidate.url,
           options.timeoutMs ?? 10_000,
           options.onBlocked,
+          { accept: BROWSER_IMAGE_ACCEPT },
         )
         if (response.status !== null && response.status >= 200 && response.status < 300) {
           const length = Number(response.headers?.['content-length'])

@@ -1,5 +1,5 @@
 import type { Evidence } from '@seo/core'
-import { normaliseUrl, type CrawledPage, type GraphNode } from '@seo/crawler'
+import { isHtmlPage, normaliseUrl, type CrawledPage, type GraphNode } from '@seo/crawler'
 
 /**
  * Evidence builders. Every finding must carry a machine-verifiable observation, so these
@@ -89,8 +89,8 @@ export const landingPages = (pages: readonly CrawledPage[]): CrawledPage[] => {
 /**
  * The pages a rule about on-page SEO should actually look at.
  *
- * A 404, a redirect, or a page the site has told Google not to index is not a page with
- * an SEO problem. Running title and heading rules over them produces a mountain of
+ * A 404, a redirect, a page the site has told Google not to index, or a file that is not
+ * HTML at all (an llms.txt, a PDF) is not a page with an SEO problem. Running title and heading rules over them produces a mountain of
  * findings nobody should act on, and that is how an audit tool gets closed and ignored.
  */
 export const indexableHtmlPages = (pages: readonly CrawledPage[]): CrawledPage[] =>
@@ -98,6 +98,7 @@ export const indexableHtmlPages = (pages: readonly CrawledPage[]): CrawledPage[]
     (page) =>
       page.status === 200 &&
       !page.error &&
+      isHtmlPage(page) &&
       page.extract.metaRobots.index &&
       !(page.xRobotsTag ?? '').toLowerCase().includes('noindex'),
   )

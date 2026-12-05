@@ -54,6 +54,11 @@ describe('mobileSample', () => {
     expect(paths(mobileSample(withDuplicate, 50))).toEqual(['/', '/about', '/prices', '/deep/page'])
   })
 
+  it('skips a file that is not a page, such as an llms.txt shown as plain text', () => {
+    const text = page('/llms.txt', 0, { headers: { 'content-type': 'text/plain; charset=utf-8' } })
+    expect(paths(mobileSample([text, ...pages], 50))).not.toContain('/llms.txt')
+  })
+
   it('renders nothing when the sample size is zero', () => {
     expect(mobileSample(pages, 0)).toEqual([])
   })

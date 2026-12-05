@@ -1,4 +1,5 @@
 import type { BrowserContext } from 'playwright'
+import { isHtmlPage } from '../page/content-type.js'
 import type { CrawledPage } from './types.js'
 
 /**
@@ -32,15 +33,21 @@ export const DEFAULT_MOBILE_SAMPLE = 5
 /** The pages to render at phone width: successful HTML pages, shallowest first, then by URL. */
 export function mobileSample(pages: readonly CrawledPage[], limit: number): CrawledPage[] {
   const seen = new Set<string>()
-  return [...pages]
-    .filter((page) => page.status === 200 && !page.error && page.renderedHtml.length > 0)
-    .sort((a, b) => a.depth - b.depth || (a.finalUrl < b.finalUrl ? -1 : 1))
-    .filter((page) => {
-      if (seen.has(page.finalUrl)) return false
-      seen.add(page.finalUrl)
-      return true
-    })
-    .slice(0, Math.max(0, limit))
+  return (
+    [...pages]
+      // A file that is not a page (an llms.txt shown as plain text) has no layout to check.
+      .filter(
+        (page) =>
+          page.status === 200 && !page.error && isHtmlPage(page) && page.renderedHtml.length > 0,
+      )
+      .sort((a, b) => a.depth - b.depth || (a.finalUrl < b.finalUrl ? -1 : 1))
+      .filter((page) => {
+        if (seen.has(page.finalUrl)) return false
+        seen.add(page.finalUrl)
+        return true
+      })
+      .slice(0, Math.max(0, limit))
+  )
 }
 
 export async function checkMobileRenders(
