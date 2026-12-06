@@ -7,6 +7,10 @@ export { THRESHOLDS, bandFor } from './crux/thresholds.js'
 export type { Band, MetricId, Threshold } from './crux/thresholds.js'
 
 export type { CruxLookup, CruxMetric, CruxRecord } from './crux/types.js'
+export { createPsiClient, PsiPermissionError, PsiRateLimitError } from './psi/client.js'
+export type { PsiClientOptions } from './psi/client.js'
+export { evaluatePageSpeed } from './psi/evaluate.js'
+export type { PsiImprovement, PsiRun, PsiStrategy } from './psi/types.js'
 
 export { decryptToken, encryptToken, safeEqual } from './google/crypto.js'
 export {

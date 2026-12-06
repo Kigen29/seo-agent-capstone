@@ -15,6 +15,7 @@ import { eq } from 'drizzle-orm'
 import { measureAuthority } from './authority.js'
 import { earlierFindings, fingerprintAll } from './fingerprint.js'
 import { checkDeployedFixes } from './fix-checks.js'
+import { labPages, measureLab } from './pagespeed.js'
 import { measurePerformance } from './performance.js'
 import { assertSiteWasReachable, servedFrom } from './run-checks.js'
 import { backlinksFromEnv, googleOAuthConfig, serpFromEnv } from './run-providers.js'
@@ -238,12 +239,25 @@ export async function runAudit(db: Database, options: RunAuditOptions): Promise<
      * measured per-site rather than always. The findings are the same shape and go in the
      * same backlog; the scorecard does not care where a finding came from.
      */
-    const performance = await measurePerformance(
-      siteId,
-      // Where the crawl was actually served from, then what was typed. See measurePerformance.
-      [servedFrom(seed, result.pages), seed],
-      options.cruxApiKey ?? process.env.GOOGLE_CRUX_API_KEY,
-    )
+    const [performance, lab] = await Promise.all([
+      measurePerformance(
+        siteId,
+        // Where the crawl was actually served from, then what was typed. See measurePerformance.
+        [servedFrom(seed, result.pages), seed],
+        options.cruxApiKey ?? process.env.GOOGLE_CRUX_API_KEY,
+      ),
+      /**
+       * Lab diagnostics from PageSpeed Insights, on a phone and on a desktop (ADR-0051). They
+       * explain what is slow and they exist for sites too small for CrUX, but they never set the
+       * axis score: their findings go in the backlog, the score stays CrUX's.
+       */
+      measureLab(
+        siteId,
+        labPages(result.pages),
+        options.psiApiKey ?? process.env.GOOGLE_PSI_API_KEY ?? options.cruxApiKey ?? process.env.GOOGLE_CRUX_API_KEY,
+        new Date().toISOString(),
+      ),
+    ])
 
     /**
      * The Search Console step: quick wins, self-competing pages, and questions with no page.
@@ -379,6 +393,7 @@ export async function runAudit(db: Database, options: RunAuditOptions): Promise<
     const found = [
       ...crawlFindings,
       ...performance.findings,
+      ...lab.findings,
       ...search.findings,
       ...visibility.findings,
       ...authority.findings,
@@ -386,7 +401,13 @@ export async function runAudit(db: Database, options: RunAuditOptions): Promise<
       ...questionFindings,
     ]
 
-    const coverage = { ...ruleCoverage(), performance: performance.coverage }
+    const coverage = {
+      ...ruleCoverage(),
+      performance: {
+        ...performance.coverage,
+        note: lab.note ? `${performance.coverage.note} ${lab.note}` : performance.coverage.note,
+      },
+    }
 
     /**
      * The crawl already contributes one check here (can the AI crawlers reach the site at all),

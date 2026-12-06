@@ -280,3 +280,27 @@ describe('the backlog it hands the user', () => {
     expect(scorecard.totals).toMatchObject({ critical: 2, high: 0, low: 1 })
   })
 })
+
+describe('lab diagnostics on the performance axis', () => {
+  const lab = aFinding({
+    id: 'PERF-101#mobile',
+    ruleId: 'PERF-101',
+    axis: 'performance',
+    severity: 'medium',
+    evidence: { kind: 'metric', observedAt: '2026-12-06T00:00:00.000Z', source: 'psi', metric: 'LCP (lab)', value: 5000, unit: 'ms' },
+  })
+
+  it('counts a PageSpeed Insights finding but leaves it out of the score', () => {
+    const scorecard = build({ findings: [lab] })
+    const performance = axis(scorecard, 'performance')
+
+    expect(performance?.score).toBe(100)
+    expect(performance?.findings.medium).toBe(1)
+    expect(performance?.topFindings).toEqual(['PERF-101#mobile'])
+  })
+
+  it('does not make an unmeasured axis measured', () => {
+    const scorecard = build({ findings: [lab], coverage: { performance: { checksRun: 0 } } })
+    expect(axis(scorecard, 'performance')?.score).toBeNull()
+  })
+})

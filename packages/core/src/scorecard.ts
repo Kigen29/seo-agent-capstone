@@ -215,7 +215,9 @@ export function buildScorecard(input: ScorecardInput): Scorecard {
       return { axis, status: 'not_measured', score: null, coverage, findings, topFindings: [] }
     }
 
-    const score = scoreAxis(onAxis)
+    // Lab results explain a score; they never make one (ADR-0010, ADR-0051). A PageSpeed
+    // Insights finding is in the backlog and the counts, and is left out of the score.
+    const score = scoreAxis(onAxis.filter((finding) => finding.evidence.source !== 'psi'))
 
     return {
       axis,
