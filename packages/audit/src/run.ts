@@ -253,11 +253,15 @@ export async function runAudit(db: Database, options: RunAuditOptions): Promise<
        */
       measureLab(
         siteId,
-        labPages(result.pages),
-        options.psiApiKey ??
-          process.env.GOOGLE_PSI_API_KEY ??
-          options.cruxApiKey ??
+        labPages(result.pages, seed),
+        // The first key that is set and not blank: an empty GOOGLE_PSI_API_KEY in an env file
+        // must fall through to the CrUX key, not switch the step off.
+        [
+          options.psiApiKey,
+          process.env.GOOGLE_PSI_API_KEY,
+          options.cruxApiKey,
           process.env.GOOGLE_CRUX_API_KEY,
+        ].find((key) => key?.trim()),
         new Date().toISOString(),
       ),
     ])

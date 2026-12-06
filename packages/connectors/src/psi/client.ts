@@ -123,37 +123,73 @@ function toRun(url: string, strategy: PsiStrategy, data: PsiApiResponse): PsiRun
 }
 
 /**
- * The improvements Lighthouse suggested, in one shape whichever Lighthouse ran.
+ * The opportunity audits an insight audit replaced, by the insight that replaced each.
  *
- * When a run carries insight audits they are the current form, and the older opportunity audits
- * in the same run repeat them under other ids; reading both would report each problem twice.
- * So insights win when there are any, and opportunities are read only from runs without them.
- * A passing audit (score 1) is not an improvement, whatever saving it lists.
+ * Lighthouse moved its suggestions from "opportunity" audits to "-insight" audits over 12.x and
+ * 13, and for a while a run carries both. Mapping the old id to the new one does two jobs: in a
+ * run with both, the old one is dropped as a repeat; in a run with only the old one, it is reported
+ * under the new id, so the finding keeps one identity (and its status and history) across
+ * Lighthouse versions. An opportunity not listed here has no insight equivalent and is kept.
+ */
+const REPLACED_BY: Record<string, string> = {
+  'render-blocking-resources': 'render-blocking-insight',
+  'uses-optimized-images': 'image-delivery-insight',
+  'modern-image-formats': 'image-delivery-insight',
+  'uses-responsive-images': 'image-delivery-insight',
+  'efficient-animated-content': 'image-delivery-insight',
+  'uses-long-cache-ttl': 'cache-insight',
+  'uses-text-compression': 'document-latency-insight',
+  'server-response-time': 'document-latency-insight',
+  redirects: 'document-latency-insight',
+  'font-display': 'font-display-insight',
+  'legacy-javascript': 'legacy-javascript-insight',
+  'duplicated-javascript': 'duplicated-javascript-insight',
+  'prioritize-lcp-image': 'lcp-discovery-insight',
+  'uses-rel-preconnect': 'network-dependency-tree-insight',
+  'layout-shifts': 'cls-culprits-insight',
+  'dom-size': 'dom-size-insight',
+}
+
+/**
+ * The improvements Lighthouse suggested, in one shape whichever Lighthouse ran: insights, plus any
+ * opportunity whose insight is not in the run (see REPLACED_BY). A passing audit (score 1) is not
+ * an improvement, whatever saving it lists. Two old audits that map to one insight in the same run
+ * become one improvement, with the larger saving.
  */
 function improvements(audits: Record<string, LighthouseAudit>): PsiImprovement[] {
   const entries = Object.entries(audits)
-  const insights = entries.filter(([id]) => id.endsWith('-insight'))
-  const source =
-    insights.length > 0 ? insights : entries.filter(([, a]) => a.details?.type === 'opportunity')
+  const insightIds = new Set(entries.map(([id]) => id).filter((id) => id.endsWith('-insight')))
+  const source = entries.filter(([id, audit]) =>
+    id.endsWith('-insight')
+      ? true
+      : audit.details?.type === 'opportunity' && !insightIds.has(REPLACED_BY[id] ?? ''),
+  )
 
-  return source
-    .filter(([, audit]) => audit.score !== 1 && audit.score !== undefined)
-    .map(([id, audit]) => {
-      const savings = audit.metricSavings ?? {}
-      const savingsMs = Math.max(
-        finite(savings.LCP) ?? 0,
-        finite(savings.FCP) ?? 0,
-        finite(audit.details?.overallSavingsMs) ?? 0,
-      )
-      const bytes = finite(audit.details?.overallSavingsBytes)
-      return {
-        id,
-        title: audit.title ?? id,
-        ...(audit.displayValue ? { displayValue: audit.displayValue } : {}),
-        savingsMs,
-        savingsCls: finite(savings.CLS) ?? 0,
-        ...(bytes !== undefined ? { savingsBytes: bytes } : {}),
-      }
-    })
-    .filter((item) => item.savingsMs > 0 || item.savingsCls > 0)
+  const byId = new Map<string, PsiImprovement>()
+  for (const [auditId, audit] of source) {
+    if (audit.score === 1 || audit.score === undefined) continue
+    const savings = audit.metricSavings ?? {}
+    const savingsMs = Math.max(
+      finite(savings.LCP) ?? 0,
+      finite(savings.FCP) ?? 0,
+      finite(audit.details?.overallSavingsMs) ?? 0,
+    )
+    const savingsCls = finite(savings.CLS) ?? 0
+    if (savingsMs <= 0 && savingsCls <= 0) continue
+
+    const id = REPLACED_BY[auditId] ?? auditId
+    const bytes = finite(audit.details?.overallSavingsBytes)
+    const item: PsiImprovement = {
+      id,
+      title: audit.title ?? id,
+      ...(audit.displayValue ? { displayValue: audit.displayValue } : {}),
+      savingsMs,
+      savingsCls,
+      ...(bytes !== undefined ? { savingsBytes: bytes } : {}),
+    }
+    const seen = byId.get(id)
+    if (!seen || item.savingsMs > seen.savingsMs || item.savingsCls > seen.savingsCls)
+      byId.set(id, item)
+  }
+  return [...byId.values()]
 }

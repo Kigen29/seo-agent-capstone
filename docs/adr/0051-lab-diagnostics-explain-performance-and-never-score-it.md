@@ -15,7 +15,7 @@ And where CrUX does have a record, it says that LCP is poor, not why. The cause 
 
 ## Decision
 
-**1. Run PageSpeed Insights on every audit, as a phone and as a desktop.** On the homepage and the next two shallowest indexable HTML pages, sorted by path so the same pages are chosen each time. Six runs per audit, in parallel with the CrUX lookup.
+**1. Run PageSpeed Insights on every audit, as a phone and as a desktop.** On the homepage (the page the seed landed on) and the next two shallowest indexable HTML pages (neither meta robots nor `X-Robots-Tag` says noindex), sorted by path so the same pages are chosen each time. Six runs per audit, in parallel with the CrUX lookup.
 
 **2. Lab findings go in the backlog, with `psi` evidence.**
 
@@ -26,13 +26,15 @@ And where CrUX does have a record, it says that LCP is poor, not why. The cause 
 | PERF-103 | Lab CLS outside the good band, per device |
 | PERF-110 | One finding per kind of improvement Lighthouse suggested, across pages and devices, when it estimates at least 300 ms or 0.05 of layout shift |
 
+An improvement is identified by Lighthouse's current insight id. An older opportunity audit is mapped to the insight that replaced it, so a finding keeps its identity, status and history across Lighthouse versions, and an opportunity with no insight equivalent is still reported.
+
 Severity is at most medium, confidence is 0.7 for metrics and 0.6 for improvements, and every falsification says that the result is lab data, not what Google ranks on, and should be judged on two or three runs.
 
-**3. They never set the score.** The scorecard leaves `psi` findings out of `scoreAxis`. They still count in the axis's findings, its top findings and the totals. An axis CrUX did not measure stays not measured, with lab findings beside it.
+**3. They never set the score.** The scorecard leaves `psi` findings out of `scoreAxis`. They still count in the axis's findings, its top findings and the totals. An axis CrUX did not measure stays not measured and has no score, and its top findings are the lab findings, so the first things to look at are still shown.
 
 **4. Nothing here fails an audit.** No key, a refused key, a spent quota or a failed run each leave a sentence in the performance axis note and no findings. A run that failed is absent, never read as a fast page.
 
-**5. The key.** `GOOGLE_PSI_API_KEY`, falling back to `GOOGLE_CRUX_API_KEY`. One key serves both when the PageSpeed Insights API is enabled on its Google Cloud project. Keyless calls share a global quota that is usually spent, so they are not attempted.
+**5. The key.** The first non-blank of `GOOGLE_PSI_API_KEY` and `GOOGLE_CRUX_API_KEY`. One key serves both when the PageSpeed Insights API is enabled on its Google Cloud project. Keyless calls share a global quota that is usually spent, so they are not attempted.
 
 ## Consequences
 

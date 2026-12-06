@@ -212,7 +212,19 @@ export function buildScorecard(input: ScorecardInput): Scorecard {
     for (const finding of onAxis) findings[finding.severity] += 1
 
     if (coverage.checksRun === 0) {
-      return { axis, status: 'not_measured', score: null, coverage, findings, topFindings: [] }
+      // Unmeasured means no score, not nothing to show: lab diagnostics on an axis CrUX could
+      // not measure are still the first things to look at there (ADR-0051).
+      const diagnostics = onAxis.filter((finding) => finding.evidence.source === 'psi')
+      return {
+        axis,
+        status: 'not_measured',
+        score: null,
+        coverage,
+        findings,
+        topFindings: prioritise(diagnostics)
+          .slice(0, limit)
+          .map((finding) => finding.id),
+      }
     }
 
     // Lab results explain a score; they never make one (ADR-0010, ADR-0051). A PageSpeed

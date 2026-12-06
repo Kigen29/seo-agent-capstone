@@ -71,11 +71,38 @@ describe('labPages', () => {
       page('https://example.com/gone', { status: 404 }),
     ]
 
-    expect(labPages(pages)).toEqual([
+    expect(labPages(pages, 'https://example.com/')).toEqual([
       'https://example.com/',
       'https://example.com/about',
       'https://example.com/contact',
     ])
+  })
+
+  it('keeps the homepage first when the seed redirects somewhere deep', () => {
+    const pages = [
+      page('https://example.com/', { finalUrl: 'https://example.com/en/home/welcome' }),
+      page('https://example.com/a'),
+      page('https://example.com/b'),
+      page('https://example.com/c'),
+    ]
+
+    expect(labPages(pages, 'https://example.com')).toEqual([
+      'https://example.com/en/home/welcome',
+      'https://example.com/a',
+      'https://example.com/b',
+    ])
+  })
+
+  it('leaves out a page an X-Robots-Tag header keeps out of the index', () => {
+    const pages = [
+      page('https://example.com/'),
+      page('https://example.com/draft', { xRobotsTag: 'noindex, nofollow' }),
+      page('https://example.com/print', {
+        headers: { 'content-type': 'text/html', 'x-robots-tag': 'none' },
+      }),
+    ]
+
+    expect(labPages(pages, 'https://example.com/')).toEqual(['https://example.com/'])
   })
 })
 

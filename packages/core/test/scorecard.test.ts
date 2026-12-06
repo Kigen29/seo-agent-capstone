@@ -308,6 +308,12 @@ describe('lab diagnostics on the performance axis', () => {
 
   it('does not make an unmeasured axis measured', () => {
     const scorecard = build({ findings: [lab], coverage: { performance: { checksRun: 0 } } })
-    expect(axis(scorecard, 'performance')?.score).toBeNull()
+    const performance = axis(scorecard, 'performance')
+
+    expect(performance?.score).toBeNull()
+    expect(performance?.status).toBe('not_measured')
+    // Still the first things to look at on that axis, though they cannot score it.
+    expect(performance?.topFindings).toEqual(['PERF-101#mobile'])
+    expect(scorecard.worstAxes).not.toContain('performance')
   })
 })

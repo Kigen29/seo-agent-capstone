@@ -106,6 +106,32 @@ describe('evaluatePageSpeed', () => {
     expect(finding).toMatchObject({ severity: 'low', evidence: { unit: 'score', value: 0.08 } })
   })
 
+  it('describes a group qualified by layout shift from its shift, not from a small time saving', () => {
+    const fonts = { id: 'font-display-insight', title: 'Font display' }
+    const [finding] = evaluatePageSpeed(
+      's',
+      [
+        aRun({ improvements: [{ ...fonts, savingsMs: 250, savingsCls: 0 }] }),
+        aRun({
+          strategy: 'desktop',
+          finalUrl: 'https://example.com/about',
+          improvements: [{ ...fonts, savingsMs: 0, savingsCls: 0.12 }],
+        }),
+      ],
+      AT,
+    )
+
+    expect(finding).toMatchObject({
+      evidence: { unit: 'score', value: 0.12, url: 'https://example.com/about' },
+    })
+    expect(finding!.title).toMatch(/0\.12 of layout shift/)
+  })
+
+  it('says a fix can take up to 28 days to reach field data', () => {
+    const [finding] = evaluatePageSpeed('s', [aRun({ metrics: { lcp: 5000 } })], AT)
+    expect(finding!.falsification).toMatch(/up to 28 days/)
+  })
+
   it('writes no em dashes', () => {
     const findings = evaluatePageSpeed(
       's',

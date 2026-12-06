@@ -25,19 +25,29 @@ export interface LabResult {
  * The pages worth a Lighthouse run: indexable HTML pages that loaded, homepage first, then the
  * shallowest paths. Shallow pages are the ones navigation links to and visitors land on; the order
  * is by path, not by crawl order, so the same site gives the same pages on every audit.
+ *
+ * The homepage is the page the seed landed on, wherever it redirected to (a site that sends `/` to
+ * `/en/home` still has that as its homepage), so it is found by the seed, not by its path.
  */
-export function labPages(pages: readonly CrawledPage[], limit = LAB_PAGES): string[] {
-  const candidates = pages
-    .filter(
-      (page) =>
-        page.status === 200 && !page.error && isHtmlPage(page) && page.extract.metaRobots.index,
-    )
-    .map((page) => page.finalUrl)
+export function labPages(pages: readonly CrawledPage[], seed: string, limit = LAB_PAGES): string[] {
+  const eligible = pages.filter(
+    (page) =>
+      page.status === 200 &&
+      !page.error &&
+      isHtmlPage(page) &&
+      page.extract.metaRobots.index &&
+      !/noindex|none/i.test(page.xRobotsTag ?? page.headers['x-robots-tag'] ?? ''),
+  )
+  const seedHref = normalise(seed)
+  const home = eligible.find((page) => normalise(page.url) === seedHref)?.finalUrl
   const depth = (url: string) => new URL(url).pathname.split('/').filter(Boolean).length
-  return [...new Set(candidates)]
+  const rest = [...new Set(eligible.map((page) => page.finalUrl))]
+    .filter((url) => url !== home)
     .sort((a, b) => depth(a) - depth(b) || a.localeCompare(b))
-    .slice(0, limit)
+  return [...(home ? [home] : []), ...rest].slice(0, limit)
 }
+
+const normalise = (url: string) => new URL(url).href
 
 /**
  * Run PageSpeed Insights, as a phone and as a desktop, on the site's key pages.
@@ -99,7 +109,7 @@ export async function measureLab(
 
 /** "Lab (PageSpeed Insights, Lighthouse 13.0.1): homepage scores 54 on a phone and 91 on a desktop; ..." */
 function summarise(runs: readonly PsiRun[], attempted: number): string {
-  const home = runs[0]!.url
+  const home = runs[0]!.url // labPages puts the homepage first, and runs keep that order
   const score = (strategy: PsiStrategy) =>
     runs.find((run) => run.url === home && run.strategy === strategy)?.score
   const phone = score('mobile')

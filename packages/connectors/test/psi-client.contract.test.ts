@@ -49,11 +49,17 @@ const INSIGHT_BODY = {
       },
       // Informative (null score) and no saving: not an improvement either.
       'third-parties-insight': { title: '3rd parties', score: null, metricSavings: {} },
-      // A legacy opportunity in the same run: insights win, so this one is ignored.
+      // A legacy opportunity whose insight is in the same run: a repeat, so it is ignored.
       'render-blocking-resources': {
         title: 'Eliminate render-blocking resources',
         score: 0,
         details: { type: 'opportunity', overallSavingsMs: 1200 },
+      },
+      // A legacy opportunity with no insight equivalent: kept.
+      'unused-javascript': {
+        title: 'Reduce unused JavaScript',
+        score: 0.4,
+        details: { type: 'opportunity', overallSavingsMs: 600 },
       },
     },
   },
@@ -140,6 +146,42 @@ describe('the PageSpeed Insights client', () => {
         title: 'Layout shift culprits',
         savingsMs: 0,
         savingsCls: 0.08,
+      },
+      { id: 'unused-javascript', title: 'Reduce unused JavaScript', savingsMs: 600, savingsCls: 0 },
+    ])
+  })
+
+  it('reports an old opportunity under the insight that replaced it, merging two into one', async () => {
+    const body = {
+      lighthouseResult: {
+        finalUrl: 'https://example.com/',
+        lighthouseVersion: '11.7.0',
+        categories: { performance: { score: 0.6 } },
+        audits: {
+          'modern-image-formats': {
+            title: 'Serve images in next-gen formats',
+            score: 0,
+            details: { type: 'opportunity', overallSavingsMs: 900 },
+          },
+          'uses-optimized-images': {
+            title: 'Efficiently encode images',
+            score: 0,
+            details: { type: 'opportunity', overallSavingsMs: 400 },
+          },
+        },
+      },
+    }
+    const run = await createPsiClient({ apiKey: 'k', fetch: respond(200, body) }).run(
+      'https://example.com/',
+      'mobile',
+    )
+
+    expect(run.improvements).toEqual([
+      {
+        id: 'image-delivery-insight',
+        title: 'Serve images in next-gen formats',
+        savingsMs: 900,
+        savingsCls: 0,
       },
     ])
   })

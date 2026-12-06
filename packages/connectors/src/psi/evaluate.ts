@@ -75,7 +75,8 @@ const show = (unit: 'ms' | 'score', value: number) =>
 const LAB_CAVEAT =
   'This is a lab result from one Lighthouse run on simulated hardware, not what real visitors ' +
   'experience and not what Google ranks on (that is CrUX field data). Lab numbers vary by ' +
-  'around 10 to 20% between runs, so judge on two or three runs, not one.'
+  'around 10 to 20% between runs, so judge on two or three runs, not one. ' +
+  'When the fix shows in the lab, CrUX field data can take up to 28 days to reflect it.'
 
 export function evaluatePageSpeed(
   siteId: string,
@@ -175,13 +176,16 @@ function improvementFindings(
   }
 
   return [...byId.entries()].map(([id, hits]) => {
-    hits.sort(
-      (a, b) => b.item.savingsMs - a.item.savingsMs || b.item.savingsCls - a.item.savingsCls,
+    // The finding is reported on the measure that qualified it: time when any hit saves enough
+    // time, otherwise layout shift. The hit it is described from is the best on that measure, so
+    // a large but sub-threshold time saving never stands in for the shift that qualified it.
+    const byTime = hits.some((hit) => hit.item.savingsMs >= MIN_SAVINGS_MS)
+    hits.sort((a, b) =>
+      byTime ? b.item.savingsMs - a.item.savingsMs : b.item.savingsCls - a.item.savingsCls,
     )
     const { item, run } = hits[0]!
     const devices = [...new Set(hits.map((hit) => hit.run.strategy))]
     const urls = [...new Set(hits.map((hit) => hit.run.finalUrl))]
-    const byTime = item.savingsMs >= MIN_SAVINGS_MS
     const saving = byTime
       ? `about ${seconds(item.savingsMs)} of load time`
       : `${item.savingsCls.toFixed(2)} of layout shift`
