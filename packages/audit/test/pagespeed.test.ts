@@ -50,14 +50,12 @@ const psiFetch = () =>
   })
 
 const failing = (status: number) =>
-  vi
-    .fn()
-    .mockResolvedValue({
-      status,
-      ok: false,
-      json: async () => ({}),
-      text: async () => '{}',
-    } as Response)
+  vi.fn().mockResolvedValue({
+    status,
+    ok: false,
+    json: async () => ({}),
+    text: async () => '{}',
+  } as Response)
 
 describe('labPages', () => {
   it('takes the homepage and the shallowest indexable HTML pages, in a stable order', () => {
