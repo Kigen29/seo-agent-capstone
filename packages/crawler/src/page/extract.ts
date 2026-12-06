@@ -8,6 +8,7 @@ import type {
   PageLink,
   PageResource,
 } from './types.js'
+import { chooseCandidate, chooseSource } from './srcset.js'
 
 /**
  * Everything we can learn from a page's HTML, as a pure function.
@@ -110,21 +111,55 @@ export function extractPage(html: string, baseUrl: string): PageExtract {
       ]
     })
 
+  // A <base href> moves where relative image URLs point, for the browser and so for us.
+  const baseHref = $('base[href]').first().attr('href')?.trim()
+  const imageBase = (baseHref && resolve(baseHref, baseUrl)) || baseUrl
+
   const images: PageImage[] = $('img')
     .toArray()
     .flatMap((el) => {
-      const src = $(el).attr('src')?.trim()
+      const own = {
+        src: $(el).attr('src')?.trim() || undefined,
+        srcset: $(el).attr('srcset')?.trim() || undefined,
+        sizes: $(el).attr('sizes')?.trim() || undefined,
+      }
+      const width = numeric($(el).attr('width'))
+
+      // In a <picture>, the first usable <source> replaces the <img>'s own srcset.
+      const picture = $(el).parent().is('picture')
+        ? chooseSource(
+            $(el)
+              .prevAll('source')
+              .toArray()
+              .reverse()
+              .map((source) => ({
+                srcset: $(source).attr('srcset'),
+                sizes: $(source).attr('sizes'),
+                media: $(source).attr('media'),
+                type: $(source).attr('type'),
+              })),
+          )
+        : undefined
+      const chosen = picture
+        ? chooseCandidate(undefined, picture.srcset, picture.sizes, width)
+        : chooseCandidate(own.src, own.srcset, own.sizes, width)
+
+      const src = own.src ?? chosen
       if (!src) return []
 
       const alt = $(el).attr('alt')
+      const fetched = chosen ? resolve(chosen, imageBase) : undefined
 
       return [
         {
           src,
-          resolved: resolve(src, baseUrl),
+          resolved: resolve(src, imageBase),
+          ...(own.srcset ? { srcset: own.srcset } : {}),
+          ...(own.sizes ? { sizes: own.sizes } : {}),
+          ...(fetched ? { fetched } : {}),
           // Preserve the absent/empty distinction. See the note on PageImage.alt.
           alt: alt === undefined ? null : alt,
-          width: numeric($(el).attr('width')),
+          width,
           height: numeric($(el).attr('height')),
           loading: $(el).attr('loading'),
           fetchPriority: $(el).attr('fetchpriority'),
@@ -181,11 +216,13 @@ export function extractPage(html: string, baseUrl: string): PageExtract {
       .filter((resource) => resource.url.trim().length > 0)
       .map((resource) => ({ ...resource, resolved: resolve(resource.url, baseUrl) })),
     // Images already carry a resolved URL from above. Reuse it rather than resolving a
-    // second time, so the two answers cannot drift apart.
+    // second time, so the two answers cannot drift apart. The URL is the file the browser
+    // downloads (see srcset.ts): an http:// srcset candidate is mixed content even when the
+    // src fallback is https://.
     ...images.map((image) => ({
       type: 'image' as const,
-      url: image.src,
-      resolved: image.resolved,
+      url: image.fetched ?? image.src,
+      resolved: image.fetched ?? image.resolved,
     })),
   ]
 
