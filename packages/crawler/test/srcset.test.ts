@@ -52,6 +52,26 @@ describe('mediaMatches and slotWidth at 1280 px', () => {
     expect(mediaMatches('print')).toBe(false)
   })
 
+  it('evaluates query lists, only, not, or, and range syntax', () => {
+    expect(mediaMatches('print, (min-width: 1024px)')).toBe(true)
+    expect(mediaMatches('only screen and (min-width: 1024px)')).toBe(true)
+    expect(mediaMatches('not print')).toBe(true)
+    expect(mediaMatches('not all and (max-width: 600px)')).toBe(true)
+    expect(mediaMatches('not (max-width: 600px)')).toBe(true)
+    expect(mediaMatches('(max-width: 600px) or (min-width: 1200px)')).toBe(true)
+    expect(mediaMatches('(width >= 1024px)')).toBe(true)
+    expect(mediaMatches('(width < 768px)')).toBe(false)
+    expect(mediaMatches('(hover: hover) and (min-width: 1024px)')).toBe(false)
+  })
+
+  it('evaluates calc, min, max and clamp in sizes', () => {
+    expect(slotWidth('calc(100vw - 2rem)')).toBe(1248)
+    expect(slotWidth('(min-width: 1024px) calc((100vw - 64px) / 3), 100vw')).toBeCloseTo(405.33)
+    expect(slotWidth('min(100vw, 1200px)')).toBe(1200)
+    expect(slotWidth('clamp(300px, 50vw, 600px)')).toBe(600)
+    expect(slotWidth('calc(100vw - )')).toBe(1280)
+  })
+
   it('takes the first matching sizes entry, defaulting to the viewport width', () => {
     expect(slotWidth('(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw')).toBeCloseTo(422.4)
     expect(slotWidth('(min-width: 1024px) 600px, 100vw')).toBe(600)
@@ -84,6 +104,12 @@ describe('chooseCandidate', () => {
 })
 
 describe('chooseSource', () => {
+  it('skips a source whose srcset has no usable candidate', () => {
+    expect(
+      chooseSource([{ srcset: 'a.jpg bogus' }, { srcset: '/b.bmp', type: 'image/bmp' }]),
+    ).toEqual({ srcset: '/b.bmp', type: 'image/bmp' })
+  })
+
   it('takes the first source whose media matches and whose type is decodable', () => {
     expect(
       chooseSource([
@@ -120,6 +146,26 @@ describe('extractPage: the image a browser downloads', () => {
        </picture>`,
     )
     expect(image).toMatchObject({ src: '/hero.jpg', fetched: 'https://example.com/hero-800.avif' })
+  })
+
+  it('resolves against <base href>', () => {
+    const [image] = extractPage(
+      '<html><head><base href="https://cdn.example.net/assets/"></head><body>' +
+        '<img src="hero.jpg" srcset="hero-640.jpg 640w, hero-1280.jpg 1280w" alt="">' +
+        '</body></html>',
+      'https://example.com/page',
+    ).images
+    expect(image?.fetched).toBe('https://cdn.example.net/assets/hero-1280.jpg')
+  })
+
+  it('reports an http srcset candidate as the image resource, for mixed content', () => {
+    const page = extractPage(
+      '<html><body><img src="https://example.com/a.jpg" srcset="http://example.com/a-1x.jpg 1x" alt=""></body></html>',
+      'https://example.com/page',
+    )
+    expect(page.resources.find((r) => r.type === 'image')?.resolved).toBe(
+      'http://example.com/a-1x.jpg',
+    )
   })
 
   it('is src for a plain image', () => {

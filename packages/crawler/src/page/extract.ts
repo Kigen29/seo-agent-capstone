@@ -111,6 +111,10 @@ export function extractPage(html: string, baseUrl: string): PageExtract {
       ]
     })
 
+  // A <base href> moves where relative image URLs point, for the browser and so for us.
+  const baseHref = $('base[href]').first().attr('href')?.trim()
+  const imageBase = (baseHref && resolve(baseHref, baseUrl)) || baseUrl
+
   const images: PageImage[] = $('img')
     .toArray()
     .flatMap((el) => {
@@ -144,12 +148,12 @@ export function extractPage(html: string, baseUrl: string): PageExtract {
       if (!src) return []
 
       const alt = $(el).attr('alt')
-      const fetched = chosen ? resolve(chosen, baseUrl) : undefined
+      const fetched = chosen ? resolve(chosen, imageBase) : undefined
 
       return [
         {
           src,
-          resolved: resolve(src, baseUrl),
+          resolved: resolve(src, imageBase),
           ...(own.srcset ? { srcset: own.srcset } : {}),
           ...(own.sizes ? { sizes: own.sizes } : {}),
           ...(fetched ? { fetched } : {}),
@@ -212,11 +216,13 @@ export function extractPage(html: string, baseUrl: string): PageExtract {
       .filter((resource) => resource.url.trim().length > 0)
       .map((resource) => ({ ...resource, resolved: resolve(resource.url, baseUrl) })),
     // Images already carry a resolved URL from above. Reuse it rather than resolving a
-    // second time, so the two answers cannot drift apart.
+    // second time, so the two answers cannot drift apart. The URL is the file the browser
+    // downloads (see srcset.ts): an http:// srcset candidate is mixed content even when the
+    // src fallback is https://.
     ...images.map((image) => ({
       type: 'image' as const,
-      url: image.src,
-      resolved: image.resolved,
+      url: image.fetched ?? image.src,
+      resolved: image.fetched ?? image.resolved,
     })),
   ]
 
