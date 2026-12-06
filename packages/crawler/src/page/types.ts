@@ -25,6 +25,14 @@ export interface PageImage {
    * A rule that treats them alike will nag people who did the right thing.
    */
   alt: string | null
+  srcset?: string
+  sizes?: string
+  /**
+   * The URL a browser actually downloads for this image, after `srcset`, `sizes` and any
+   * `<picture>` source are applied (see srcset.ts). Often not `src`: Next.js puts its largest
+   * candidate there. This is what image weight is measured on.
+   */
+  fetched?: string
   width?: number
   height?: number
   loading?: string

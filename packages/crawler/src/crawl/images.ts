@@ -14,8 +14,12 @@ import type { CrawledPage } from './types.js'
  * the server declares. Nothing is downloaded. The request says what a browser says it accepts:
  * image CDNs and resizers (Vercel's /_vercel/image, Supabase's render endpoint, Cloudflare,
  * Next.js) send WebP or AVIF to browsers and the original JPEG to anything else, so without it
- * the weight measured was not the weight visitors download (434 KB measured, 255 KB served). An image whose server does not answer HEAD, or does
- * not declare a length, is recorded as unknown and never guessed at.
+ * the weight measured was not the weight visitors download (434 KB measured, 255 KB served). An
+ * image whose server does not answer HEAD, or does not declare a length, is recorded as unknown
+ * and never guessed at.
+ *
+ * And the file asked for is the one a browser would choose from `srcset` and `<picture>`, not the
+ * `src` fallback: on a Next.js site `src` is the 3840 px candidate nobody downloads.
  *
  * Capped, and most-used first, so the logo and hero images that every page carries are always
  * among the ones measured and the set is the same on every crawl.
@@ -45,10 +49,12 @@ export function imageCandidates(
   for (const page of pages) {
     if (page.status !== 200) continue
     for (const image of page.extract.images) {
-      if (!image.resolved) continue
+      // The file the browser downloads, not the src fallback (see srcset.ts).
+      const url = image.fetched ?? image.resolved
+      if (!url) continue
       let target: URL
       try {
-        target = new URL(image.resolved)
+        target = new URL(url)
       } catch {
         continue
       }

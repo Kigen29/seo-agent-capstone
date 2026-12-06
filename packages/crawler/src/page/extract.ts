@@ -8,6 +8,7 @@ import type {
   PageLink,
   PageResource,
 } from './types.js'
+import { chooseCandidate, chooseSource } from './srcset.js'
 
 /**
  * Everything we can learn from a page's HTML, as a pure function.
@@ -113,18 +114,48 @@ export function extractPage(html: string, baseUrl: string): PageExtract {
   const images: PageImage[] = $('img')
     .toArray()
     .flatMap((el) => {
-      const src = $(el).attr('src')?.trim()
+      const own = {
+        src: $(el).attr('src')?.trim() || undefined,
+        srcset: $(el).attr('srcset')?.trim() || undefined,
+        sizes: $(el).attr('sizes')?.trim() || undefined,
+      }
+      const width = numeric($(el).attr('width'))
+
+      // In a <picture>, the first usable <source> replaces the <img>'s own srcset.
+      const picture = $(el).parent().is('picture')
+        ? chooseSource(
+            $(el)
+              .prevAll('source')
+              .toArray()
+              .reverse()
+              .map((source) => ({
+                srcset: $(source).attr('srcset'),
+                sizes: $(source).attr('sizes'),
+                media: $(source).attr('media'),
+                type: $(source).attr('type'),
+              })),
+          )
+        : undefined
+      const chosen = picture
+        ? chooseCandidate(undefined, picture.srcset, picture.sizes, width)
+        : chooseCandidate(own.src, own.srcset, own.sizes, width)
+
+      const src = own.src ?? chosen
       if (!src) return []
 
       const alt = $(el).attr('alt')
+      const fetched = chosen ? resolve(chosen, baseUrl) : undefined
 
       return [
         {
           src,
           resolved: resolve(src, baseUrl),
+          ...(own.srcset ? { srcset: own.srcset } : {}),
+          ...(own.sizes ? { sizes: own.sizes } : {}),
+          ...(fetched ? { fetched } : {}),
           // Preserve the absent/empty distinction. See the note on PageImage.alt.
           alt: alt === undefined ? null : alt,
-          width: numeric($(el).attr('width')),
+          width,
           height: numeric($(el).attr('height')),
           loading: $(el).attr('loading'),
           fetchPriority: $(el).attr('fetchpriority'),
