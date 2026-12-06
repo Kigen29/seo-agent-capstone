@@ -254,7 +254,10 @@ export async function runAudit(db: Database, options: RunAuditOptions): Promise<
       measureLab(
         siteId,
         labPages(result.pages),
-        options.psiApiKey ?? process.env.GOOGLE_PSI_API_KEY ?? options.cruxApiKey ?? process.env.GOOGLE_CRUX_API_KEY,
+        options.psiApiKey ??
+          process.env.GOOGLE_PSI_API_KEY ??
+          options.cruxApiKey ??
+          process.env.GOOGLE_CRUX_API_KEY,
         new Date().toISOString(),
       ),
     ])

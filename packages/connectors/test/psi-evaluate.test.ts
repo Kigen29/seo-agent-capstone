@@ -52,7 +52,11 @@ describe('evaluatePageSpeed', () => {
   })
 
   it('groups one improvement across pages and devices, and drops small savings', () => {
-    const blocking = { id: 'render-blocking-insight', title: 'Render blocking requests', savingsCls: 0 }
+    const blocking = {
+      id: 'render-blocking-insight',
+      title: 'Render blocking requests',
+      savingsCls: 0,
+    }
     const findings = evaluatePageSpeed(
       's',
       [
@@ -77,13 +81,26 @@ describe('evaluatePageSpeed', () => {
       estimatedEffort: 'medium',
       affectedUrls: ['https://example.com/', 'https://example.com/about'],
     })
-    expect(findings[0]!.title).toMatch(/about 1\.4 s of load time on phones and desktops \(lab, 2 pages\)/)
+    expect(findings[0]!.title).toMatch(
+      /about 1\.4 s of load time on phones and desktops \(lab, 2 pages\)/,
+    )
   })
 
   it('reports a layout shift improvement by its shift, not by time', () => {
     const [finding] = evaluatePageSpeed(
       's',
-      [aRun({ improvements: [{ id: 'cls-culprits-insight', title: 'Layout shift culprits', savingsMs: 0, savingsCls: 0.08 }] })],
+      [
+        aRun({
+          improvements: [
+            {
+              id: 'cls-culprits-insight',
+              title: 'Layout shift culprits',
+              savingsMs: 0,
+              savingsCls: 0.08,
+            },
+          ],
+        }),
+      ],
       AT,
     )
     expect(finding).toMatchObject({ severity: 'low', evidence: { unit: 'score', value: 0.08 } })
@@ -92,7 +109,12 @@ describe('evaluatePageSpeed', () => {
   it('writes no em dashes', () => {
     const findings = evaluatePageSpeed(
       's',
-      [aRun({ metrics: { lcp: 9000, tbt: 900, cls: 0.4 }, improvements: [{ id: 'x', title: 'X', savingsMs: 2000, savingsCls: 0 }] })],
+      [
+        aRun({
+          metrics: { lcp: 9000, tbt: 900, cls: 0.4 },
+          improvements: [{ id: 'x', title: 'X', savingsMs: 2000, savingsCls: 0 }],
+        }),
+      ],
       AT,
     )
     for (const f of findings) expect(`${f.title} ${f.falsification}`).not.toMatch(/\u2014/)

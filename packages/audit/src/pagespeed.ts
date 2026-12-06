@@ -28,10 +28,15 @@ export interface LabResult {
  */
 export function labPages(pages: readonly CrawledPage[], limit = LAB_PAGES): string[] {
   const candidates = pages
-    .filter((page) => page.status === 200 && !page.error && isHtmlPage(page) && page.extract.metaRobots.index)
+    .filter(
+      (page) =>
+        page.status === 200 && !page.error && isHtmlPage(page) && page.extract.metaRobots.index,
+    )
     .map((page) => page.finalUrl)
   const depth = (url: string) => new URL(url).pathname.split('/').filter(Boolean).length
-  return [...new Set(candidates)].sort((a, b) => depth(a) - depth(b) || a.localeCompare(b)).slice(0, limit)
+  return [...new Set(candidates)]
+    .sort((a, b) => depth(a) - depth(b) || a.localeCompare(b))
+    .slice(0, limit)
 }
 
 /**
@@ -65,8 +70,12 @@ export async function measureLab(
   const attempts = await Promise.allSettled(
     urls.flatMap((url) => STRATEGIES.map((strategy) => client.run(url, strategy))),
   )
-  const runs = attempts.flatMap((attempt) => (attempt.status === 'fulfilled' ? [attempt.value] : []))
-  const failures = attempts.flatMap((attempt) => (attempt.status === 'rejected' ? [attempt.reason as unknown] : []))
+  const runs = attempts.flatMap((attempt) =>
+    attempt.status === 'fulfilled' ? [attempt.value] : [],
+  )
+  const failures = attempts.flatMap((attempt) =>
+    attempt.status === 'rejected' ? [attempt.reason as unknown] : [],
+  )
 
   if (runs.length === 0) {
     const reason = failures.find((error) => error instanceof PsiPermissionError)
@@ -74,16 +83,25 @@ export async function measureLab(
       : failures.find((error) => error instanceof PsiRateLimitError)
         ? 'PageSpeed Insights rate-limited the request or the daily quota is spent'
         : 'every PageSpeed Insights run failed'
-    return { findings: [], runs: [], note: `Lab diagnostics were not available this run: ${reason}.` }
+    return {
+      findings: [],
+      runs: [],
+      note: `Lab diagnostics were not available this run: ${reason}.`,
+    }
   }
 
-  return { findings: evaluatePageSpeed(siteId, runs, observedAt), runs, note: summarise(runs, attempts.length) }
+  return {
+    findings: evaluatePageSpeed(siteId, runs, observedAt),
+    runs,
+    note: summarise(runs, attempts.length),
+  }
 }
 
 /** "Lab (PageSpeed Insights, Lighthouse 13.0.1): homepage scores 54 on a phone and 91 on a desktop; ..." */
 function summarise(runs: readonly PsiRun[], attempted: number): string {
   const home = runs[0]!.url
-  const score = (strategy: PsiStrategy) => runs.find((run) => run.url === home && run.strategy === strategy)?.score
+  const score = (strategy: PsiStrategy) =>
+    runs.find((run) => run.url === home && run.strategy === strategy)?.score
   const phone = score('mobile')
   const desktop = score('desktop')
   const scores = [

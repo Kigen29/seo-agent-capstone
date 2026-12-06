@@ -41,11 +41,23 @@ const psiFetch = () =>
     const params = new URL(String(input)).searchParams
     const url = params.get('url')!
     const body = psiBody(url, params.get('strategy') === 'mobile' ? 5200 : 1400)
-    return { status: 200, ok: true, json: async () => body, text: async () => JSON.stringify(body) } as Response
+    return {
+      status: 200,
+      ok: true,
+      json: async () => body,
+      text: async () => JSON.stringify(body),
+    } as Response
   })
 
 const failing = (status: number) =>
-  vi.fn().mockResolvedValue({ status, ok: false, json: async () => ({}), text: async () => '{}' } as Response)
+  vi
+    .fn()
+    .mockResolvedValue({
+      status,
+      ok: false,
+      json: async () => ({}),
+      text: async () => '{}',
+    } as Response)
 
 describe('labPages', () => {
   it('takes the homepage and the shallowest indexable HTML pages, in a stable order', () => {
@@ -81,7 +93,13 @@ describe('measureLab', () => {
 
   it('runs every page as a phone and as a desktop, and reports only what is slow', async () => {
     const fetch = psiFetch()
-    const result = await measureLab('s', ['https://example.com/', 'https://example.com/about'], 'k', AT, fetch)
+    const result = await measureLab(
+      's',
+      ['https://example.com/', 'https://example.com/about'],
+      'k',
+      AT,
+      fetch,
+    )
 
     expect(fetch).toHaveBeenCalledTimes(4)
     expect(result.runs).toHaveLength(4)
@@ -106,7 +124,9 @@ describe('measureLab', () => {
   it('reports the runs that worked and counts the ones that failed', async () => {
     const good = psiFetch()
     const fetch = vi.fn(async (input: string | URL | Request) =>
-      new URL(String(input)).searchParams.get('strategy') === 'desktop' ? failing(500)() : good(input),
+      new URL(String(input)).searchParams.get('strategy') === 'desktop'
+        ? failing(500)()
+        : good(input),
     )
     const result = await measureLab('s', ['https://example.com/'], 'k', AT, fetch)
 
@@ -115,6 +135,10 @@ describe('measureLab', () => {
   })
 
   it('attempts nothing when there are no pages', async () => {
-    expect(await measureLab('s', [], 'k', AT, psiFetch())).toEqual({ findings: [], runs: [], note: '' })
+    expect(await measureLab('s', [], 'k', AT, psiFetch())).toEqual({
+      findings: [],
+      runs: [],
+      note: '',
+    })
   })
 })

@@ -287,7 +287,14 @@ describe('lab diagnostics on the performance axis', () => {
     ruleId: 'PERF-101',
     axis: 'performance',
     severity: 'medium',
-    evidence: { kind: 'metric', observedAt: '2026-12-06T00:00:00.000Z', source: 'psi', metric: 'LCP (lab)', value: 5000, unit: 'ms' },
+    evidence: {
+      kind: 'metric',
+      observedAt: '2026-12-06T00:00:00.000Z',
+      source: 'psi',
+      metric: 'LCP (lab)',
+      value: 5000,
+      unit: 'ms',
+    },
   })
 
   it('counts a PageSpeed Insights finding but leaves it out of the score', () => {

@@ -36,9 +36,17 @@ const INSIGHT_BODY = {
         metricSavings: { LCP: 450 },
         details: { type: 'table' },
       },
-      'cls-culprits-insight': { title: 'Layout shift culprits', score: 0, metricSavings: { CLS: 0.08 } },
+      'cls-culprits-insight': {
+        title: 'Layout shift culprits',
+        score: 0,
+        metricSavings: { CLS: 0.08 },
+      },
       // Passing: listed savings must not become an improvement.
-      'cache-insight': { title: 'Use efficient cache lifetimes', score: 1, metricSavings: { LCP: 600 } },
+      'cache-insight': {
+        title: 'Use efficient cache lifetimes',
+        score: 1,
+        metricSavings: { LCP: 600 },
+      },
       // Informative (null score) and no saving: not an improvement either.
       'third-parties-insight': { title: '3rd parties', score: null, metricSavings: {} },
       // A legacy opportunity in the same run: insights win, so this one is ignored.
@@ -82,7 +90,9 @@ describe('the PageSpeed Insights client', () => {
     await createPsiClient({ apiKey: 'k', fetch }).run('https://example.com/', 'desktop')
 
     const url = new URL(fetch.mock.calls[0]![0] as string)
-    expect(url.origin + url.pathname).toBe('https://www.googleapis.com/pagespeedonline/v5/runPagespeed')
+    expect(url.origin + url.pathname).toBe(
+      'https://www.googleapis.com/pagespeedonline/v5/runPagespeed',
+    )
     expect(url.searchParams.get('url')).toBe('https://example.com/')
     expect(url.searchParams.get('strategy')).toBe('desktop')
     expect(url.searchParams.get('category')).toBe('performance')
@@ -119,8 +129,18 @@ describe('the PageSpeed Insights client', () => {
         savingsMs: 1200,
         savingsCls: 0,
       },
-      { id: 'image-delivery-insight', title: 'Improve image delivery', savingsMs: 450, savingsCls: 0 },
-      { id: 'cls-culprits-insight', title: 'Layout shift culprits', savingsMs: 0, savingsCls: 0.08 },
+      {
+        id: 'image-delivery-insight',
+        title: 'Improve image delivery',
+        savingsMs: 450,
+        savingsCls: 0,
+      },
+      {
+        id: 'cls-culprits-insight',
+        title: 'Layout shift culprits',
+        savingsMs: 0,
+        savingsCls: 0.08,
+      },
     ])
   })
 
@@ -145,11 +165,15 @@ describe('the PageSpeed Insights client', () => {
 
   it('throws a rate-limit error on 429', async () => {
     const client = createPsiClient({ apiKey: 'k', fetch: respond(429, {}) })
-    await expect(client.run('https://example.com/', 'mobile')).rejects.toBeInstanceOf(PsiRateLimitError)
+    await expect(client.run('https://example.com/', 'mobile')).rejects.toBeInstanceOf(
+      PsiRateLimitError,
+    )
   })
 
   it('throws a permission error carrying Google’s reason on 403', async () => {
-    const body = { error: { code: 403, message: 'PageSpeed Insights API has not been used in project 1.' } }
+    const body = {
+      error: { code: 403, message: 'PageSpeed Insights API has not been used in project 1.' },
+    }
     const client = createPsiClient({ apiKey: 'k', fetch: respond(403, body) })
 
     const error = await client.run('https://example.com/', 'mobile').catch((e: unknown) => e)
@@ -158,7 +182,10 @@ describe('the PageSpeed Insights client', () => {
   })
 
   it('throws on any other failure', async () => {
-    const client = createPsiClient({ apiKey: 'k', fetch: respond(500, { error: { message: 'boom' } }) })
+    const client = createPsiClient({
+      apiKey: 'k',
+      fetch: respond(500, { error: { message: 'boom' } }),
+    })
     await expect(client.run('https://example.com/', 'mobile')).rejects.toThrow(/500 boom/)
   })
 })

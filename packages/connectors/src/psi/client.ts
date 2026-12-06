@@ -39,8 +39,15 @@ export function createPsiClient(options: PsiClientOptions) {
   const doFetch = options.fetch ?? globalThis.fetch
 
   async function run(url: string, strategy: PsiStrategy): Promise<PsiRun> {
-    const query = new URLSearchParams({ url, strategy, category: 'performance', key: options.apiKey })
-    const response = await doFetch(`${ENDPOINT}?${query}`, { signal: AbortSignal.timeout(TIMEOUT_MS) })
+    const query = new URLSearchParams({
+      url,
+      strategy,
+      category: 'performance',
+      key: options.apiKey,
+    })
+    const response = await doFetch(`${ENDPOINT}?${query}`, {
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
 
     if (response.status === 429) throw new PsiRateLimitError()
     if (response.status === 403) {
@@ -60,7 +67,9 @@ export function createPsiClient(options: PsiClientOptions) {
 
 function errorMessage(body: string): string {
   try {
-    return (JSON.parse(body) as { error?: { message?: string } }).error?.message ?? body.slice(0, 200)
+    return (
+      (JSON.parse(body) as { error?: { message?: string } }).error?.message ?? body.slice(0, 200)
+    )
   } catch {
     return body.slice(0, 200)
   }
@@ -124,7 +133,8 @@ function toRun(url: string, strategy: PsiStrategy, data: PsiApiResponse): PsiRun
 function improvements(audits: Record<string, LighthouseAudit>): PsiImprovement[] {
   const entries = Object.entries(audits)
   const insights = entries.filter(([id]) => id.endsWith('-insight'))
-  const source = insights.length > 0 ? insights : entries.filter(([, a]) => a.details?.type === 'opportunity')
+  const source =
+    insights.length > 0 ? insights : entries.filter(([, a]) => a.details?.type === 'opportunity')
 
   return source
     .filter(([, audit]) => audit.score !== 1 && audit.score !== undefined)
