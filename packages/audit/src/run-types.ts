@@ -25,6 +25,11 @@ export interface RunAuditOptions {
   onProgress?: (crawled: number) => void
   /** CrUX API key for the performance axis. Falls back to GOOGLE_CRUX_API_KEY. */
   cruxApiKey?: string
+  /**
+   * PageSpeed Insights key for lab diagnostics. Falls back to GOOGLE_PSI_API_KEY, then to the CrUX
+   * key, which works when the PageSpeed Insights API is enabled on the same Google Cloud project.
+   */
+  psiApiKey?: string
   /** Google OAuth config for the Search Console quick-wins step. Falls back to the env. */
   googleOAuth?: OAuthConfig
   /**
